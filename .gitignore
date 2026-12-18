@@ -34,6 +34,9 @@ tests/*/vendor/*
 !/data/web.config
 !/data/exclude.txt
 
+# Docker Compose: local settings and passwords
+/.env
+
 # iTop extensions
 /extensions/**
 !/extensions/.htaccess

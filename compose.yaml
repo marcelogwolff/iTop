@@ -1,0 +1,65 @@
+# See docker/README.md
+name: itop
+
+x-itop: &itop
+  build: .
+  image: itop:local
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  app:
+    <<: *itop
+    ports:
+      - "${ITOP_BIND:-127.0.0.1}:${ITOP_PORT:-8080}:80"
+    volumes: &itop-volumes
+      - conf:/var/www/html/conf
+      - data:/var/www/html/data
+      - log:/var/www/html/log
+      - env:/var/www/html/env-production
+      - ./extensions:/var/www/html/extensions:ro
+
+  # Background tasks (notifications, backups...). To start once iTop is installed:
+  # docker compose --profile cron up -d
+  cron:
+    <<: *itop
+    profiles: [cron]
+    user: www-data
+    command: itop-cron
+    environment:
+      ITOP_CRON_USER: ${ITOP_CRON_USER:-}
+      ITOP_CRON_PASSWORD: ${ITOP_CRON_PASSWORD:-}
+    volumes: *itop-volumes
+    healthcheck:
+      disable: true
+
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max-allowed-packet=64M
+      - --innodb-buffer-pool-size=512M
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-itop}
+      MARIADB_USER: ${DB_USER:-itop}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?copy docker/env.example to .env and set DB_PASSWORD}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  conf:
+  data:
+  log:
+  env:
+  db:
