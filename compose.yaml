@@ -28,6 +28,8 @@ services:
     profiles: [cron]
     user: www-data
     command: itop-cron
+    # The php:apache image sets SIGWINCH, which the cron script does not handle
+    stop_signal: SIGTERM
     environment:
       ITOP_CRON_USER: ${ITOP_CRON_USER:-}
       ITOP_CRON_PASSWORD: ${ITOP_CRON_PASSWORD:-}
